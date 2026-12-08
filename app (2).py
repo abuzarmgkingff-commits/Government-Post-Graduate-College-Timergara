@@ -29,7 +29,7 @@ DEFAULT_PROGRAMS = [
     {"Program": "Pre-Medical", "Level": "Intermediate", "Stream": "Natural Sciences", "Duration": "2 Years"},
     {"Program": "Pre-Engineering", "Level": "Intermediate", "Stream": "Engineering / Math", "Duration": "2 Years"},
     {"Program": "Computer Sciences", "Level": "Intermediate", "Stream": "Computing & IT", "Duration": "2 Years"},
-    {"Program": "Associate Degree of Computer Science", "Level": "Associate Degree", "Stream": "Computing & IT", "Duration: "2 Years"},
+    {"Program": "Associate Degree of Computer Science", "Level": "Associate Degree", "Stream": "Computing & IT", "Duration": "2 Years"},
     {"Program": "BS Botany", "Level": "BS (4-Year)", "Stream": "Natural Sciences", "Duration": "4 Years"},
     {"Program": "BS Chemistry", "Level": "BS (4-Year)", "Stream": "Natural Sciences", "Duration": "4 Years"},
     {"Program": "BS Computer Science", "Level": "BS (4-Year)", "Stream": "Computing & IT", "Duration": "4 Years"},
@@ -37,7 +37,7 @@ DEFAULT_PROGRAMS = [
     {"Program": "BS English", "Level": "BS (4-Year)", "Stream": "Arts & Humanities", "Duration": "4 Years"},
     {"Program": "BS Health & Physical Education / Sports Science & Physical Education", "Level": "BS (4-Year)", "Stream": "Health & Sports Sciences", "Duration": "4 Years"},
     {"Program": "BS History", "Level": "BS (4-Year)", "Stream": "Arts & Humanities", "Duration": "4 Years"},
-    {"Program": "BS Islamic Studies", "Level: "BS (4-Year)", "Stream": "Islamic & Religious Studies", "Duration": "4 Years"},
+    {"Program": "BS Islamic Studies", "Level": "BS (4-Year)", "Stream": "Islamic & Religious Studies", "Duration": "4 Years"},
     {"Program": "BS Mathematics", "Level": "BS (4-Year)", "Stream": "Mathematical Sciences", "Duration": "4 Years"},
     {"Program": "BS Pakistan Studies", "Level": "BS (4-Year)", "Stream": "Social Sciences", "Duration": "4 Years"},
     {"Program": "BS Pashto", "Level": "BS (4-Year)", "Stream": "Languages & Literature", "Duration": "4 Years"},
@@ -55,7 +55,7 @@ DEFAULT_DEPARTMENTS = [
     {"Department": "Department of Chemistry", "Faculty Group": "Chemical & Physical Sciences"},
     {"Department": "Department of Computer Science", "Faculty Group": "Computing & Information Sciences"},
     {"Department": "Department of Economics", "Faculty Group": "Social Sciences"},
-    {"Department": "Department of English", "Faculty Group: "Languages & Humanities"},
+    {"Department": "Department of English", "Faculty Group": "Languages & Humanities"},
     {"Department": "Department of Geography", "Faculty Group": "Earth & Social Sciences"},
     {"Department": "Department of History", "Faculty Group": "Arts & Humanities"},
     {"Department": "Department of HPE", "Faculty Group": "Health & Physical Education"},
@@ -119,27 +119,15 @@ def build_context(raw_txt: str, programs_df: pd.DataFrame, departments_df: pd.Da
         return (
             "You are an academic assistant for Government Post Graduate College Timergara (GPGC Timergara), "
             "District Lower Dir, Khyber Pakhtunkhwa, Pakistan. Answer questions accurately using ONLY the "
-            "dataset below. If something is not listed, state that clearly.
-
-"
-            f"DATASET FILE (gpgc_timergara_dataset.txt):
-{raw_txt}"
+            "dataset below. If something is not listed, state that clearly.\n\n"
+            f"DATASET FILE (gpgc_timergara_dataset.txt):\n{raw_txt}"
         )
     return (
         "You are an academic assistant for Government Post Graduate College Timergara (GPGC Timergara). "
-        "Answer questions accurately using ONLY the data below.
-
-"
-        f"COLLEGE PROFILE:
-{json.dumps(DEFAULT_COLLEGE_INFO, indent=2)}
-
-"
-        f"PROGRAMS:
-{programs_df.to_json(orient='records', indent=2)}
-
-"
-        f"DEPARTMENTS:
-{departments_df.to_json(orient='records', indent=2)}"
+        "Answer questions accurately using ONLY the data below.\n\n"
+        f"COLLEGE PROFILE:\n{json.dumps(DEFAULT_COLLEGE_INFO, indent=2)}\n\n"
+        f"PROGRAMS:\n{programs_df.to_json(orient='records', indent=2)}\n\n"
+        f"DEPARTMENTS:\n{departments_df.to_json(orient='records', indent=2)}"
     )
 
 
@@ -150,9 +138,7 @@ def ask_gemini(api_key: str, model_name: str, context: str, question: str) -> st
             "variables, or paste it in the sidebar to ask Gemini live."
         )
 
-    prompt = f"{context}
-
-USER QUESTION: {question}"
+    prompt = f"{context}\n\nUSER QUESTION: {question}"
 
     try:
         from google import genai
