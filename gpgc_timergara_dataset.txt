@@ -1,0 +1,56 @@
+================================================================================
+GOVERNMENT POST GRADUATE COLLEGE TIMERAGARA (GPGC TIMERAGARA)
+DATASET FOR GEMINI & WEB APPLICATION
+================================================================================
+
+[COLLEGE PROFILE]
+Official Name: Government Post Graduate College Timergara (GPGC Timergara)
+City / Tehsil: Timergara
+District: District Lower Dir
+Province: Khyber Pakhtunkhwa (KP), Pakistan
+KP HED College ID: 51
+Phone: 0945-821530
+Official Email: principal_gpgctmg@yahoo.com
+Admissions Portal: admission.hed.gkp.pk (College ID 51)
+Study Levels Offered: Intermediate (FA/FSc/ICS), Associate Degree, BS (4-Year)
+
+[PROGRAMS OFFERED (21)]
+1. Arts/Humanities | Level: Intermediate | Stream: Arts & Humanities | Duration: 2 Years
+2. Pre-Medical | Level: Intermediate | Stream: Natural Sciences | Duration: 2 Years
+3. Pre-Engineering | Level: Intermediate | Stream: Engineering / Math | Duration: 2 Years
+4. Computer Sciences | Level: Intermediate | Stream: Computing & IT | Duration: 2 Years
+5. Associate Degree of Computer Science | Level: Associate Degree | Stream: Computing & IT | Duration: 2 Years
+6. BS Botany | Level: BS (4-Year) | Stream: Natural Sciences | Duration: 4 Years
+7. BS Chemistry | Level: BS (4-Year) | Stream: Natural Sciences | Duration: 4 Years
+8. BS Computer Science | Level: BS (4-Year) | Stream: Computing & IT | Duration: 4 Years
+9. BS Economics | Level: BS (4-Year) | Stream: Social Sciences | Duration: 4 Years
+10. BS English | Level: BS (4-Year) | Stream: Arts & Humanities | Duration: 4 Years
+11. BS Health & Physical Education / Sports Science & Physical Education | Level: BS (4-Year) | Stream: Health & Sports Sciences | Duration: 4 Years
+12. BS History | Level: BS (4-Year) | Stream: Arts & Humanities | Duration: 4 Years
+13. BS Islamic Studies | Level: BS (4-Year) | Stream: Islamic & Religious Studies | Duration: 4 Years
+14. BS Mathematics | Level: BS (4-Year) | Stream: Mathematical Sciences | Duration: 4 Years
+15. BS Pakistan Studies | Level: BS (4-Year) | Stream: Social Sciences | Duration: 4 Years
+16. BS Pashto | Level: BS (4-Year) | Stream: Languages & Literature | Duration: 4 Years
+17. BS Physics | Level: BS (4-Year) | Stream: Natural Sciences | Duration: 4 Years
+18. BS Political Science | Level: BS (4-Year) | Stream: Social Sciences | Duration: 4 Years
+19. BS Sociology | Level: BS (4-Year) | Stream: Social Sciences | Duration: 4 Years
+20. BS Urdu | Level: BS (4-Year) | Stream: Languages & Literature | Duration: 4 Years
+21. BS Zoology | Level: BS (4-Year) | Stream: Natural Sciences | Duration: 4 Years
+
+[ACADEMIC DEPARTMENTS (16)]
+1. Department of Arabic | Faculty Group: Languages & Humanities
+2. Department of Archeology | Faculty Group: Social Sciences & Heritage
+3. Department of Botany | Faculty Group: Biological & Natural Sciences
+4. Department of Chemistry | Faculty Group: Chemical & Physical Sciences
+5. Department of Computer Science | Faculty Group: Computing & Information Sciences
+6. Department of Economics | Faculty Group: Social Sciences
+7. Department of English | Faculty Group: Languages & Humanities
+8. Department of Geography | Faculty Group: Earth & Social Sciences
+9. Department of History | Faculty Group: Arts & Humanities
+10. Department of HPE | Faculty Group: Health & Physical Education
+11. Department of Islamic Studies | Faculty Group: Islamic & Religious Studies
+12. Department of Law | Faculty Group: Legal & Social Studies
+13. Department of Mathematics | Faculty Group: Mathematical Sciences
+14. Department of Pakistan Studies | Faculty Group: Social Sciences
+15. Department of Pashto | Faculty Group: Languages & Literature
+16. Department of Physics | Faculty Group: Physical Sciences
