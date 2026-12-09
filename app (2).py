@@ -5,13 +5,13 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(
-    page_title="GPGC Timergara — Gemini AI & Dataset Hub",
+    page_title="GPGC Timergara — Gemini AI Assistant",
     page_icon="🎓",
     layout="wide",
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_TXT_PATH = BASE_DIR / "gpgc_timergara_dataset.txt"
+TXT_DATASET_PATH = BASE_DIR / "gpgc_timergara_dataset.txt"
 
 DEFAULT_COLLEGE_INFO = {
     "College Name": "Government Post Graduate College Timergara (GPGC Timergara)",
@@ -68,155 +68,206 @@ DEFAULT_DEPARTMENTS = [
 ]
 
 
-def load_txt_dataset(txt_path: Path) -> str:
-    if txt_path.exists():
-        return txt_path.read_text(encoding="utf-8")
+def get_backend_api_key() -> str:
+    """Read Gemini API key strictly from backend secrets or environment variables."""
+    try:
+        if "GEMINI_API_KEY" in st.secrets and str(st.secrets["GEMINI_API_KEY"]).strip():
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
+
+@st.cache_data(show_spinner=False)
+def read_txt_knowledge(txt_path_str: str) -> str:
+    """Read knowledge directly from gpgc_timergara_dataset.txt in the same folder."""
+    path = Path(txt_path_str)
+    if path.exists() and path.is_file():
+        return path.read_text(encoding="utf-8")
     return ""
 
 
-def load_tables(uploaded_file):
-    programs_df = pd.DataFrame(DEFAULT_PROGRAMS)
-    departments_df = pd.DataFrame(DEFAULT_DEPARTMENTS)
-
-    if uploaded_file is not None:
-        try:
-            name = uploaded_file.name.lower()
-            if name.endswith(".csv"):
-                df = pd.read_csv(uploaded_file)
-                if not df.empty:
-                    programs_df = df
-            elif name.endswith(".xlsx"):
-                xls = pd.ExcelFile(uploaded_file)
-                if "Programs" in xls.sheet_names:
-                    p_raw = pd.read_excel(xls, sheet_name="Programs", skiprows=4).dropna(how="all")
-                    if "Program Title" in p_raw.columns:
-                        p_clean = p_raw[p_raw["Program Title"].astype(str).str.lower() != "total listed programs"]
-                        if not p_clean.empty:
-                            programs_df = p_clean.rename(
-                                columns={
-                                    "Program Title": "Program",
-                                    "Study Level": "Level",
-                                    "Stream / Category": "Stream",
-                                    "Typical Duration": "Duration",
-                                }
-                            )[["Program", "Level", "Stream", "Duration"]].dropna(how="all")
-                if "Departments" in xls.sheet_names:
-                    d_raw = pd.read_excel(xls, sheet_name="Departments", skiprows=4).dropna(how="all")
-                    if "Department Name" in d_raw.columns:
-                        d_clean = d_raw[d_raw["Department Name"].astype(str).str.lower() != "total departments"]
-                        if not d_clean.empty:
-                            departments_df = d_clean.rename(
-                                columns={"Department Name": "Department"}
-                            )[["Department", "Faculty Group"]].dropna(how="all")
-        except Exception as exc:
-            st.sidebar.warning(f"Could not parse uploaded file ({exc}); using built-in GPGC data.")
-
-    return programs_df.reset_index(drop=True), departments_df.reset_index(drop=True)
-
-
-def build_context(raw_txt: str, programs_df: pd.DataFrame, departments_df: pd.DataFrame) -> str:
+def build_knowledge_context(raw_txt: str) -> str:
     if raw_txt.strip():
         return (
-            "You are an academic assistant for Government Post Graduate College Timergara (GPGC Timergara), "
-            "District Lower Dir, Khyber Pakhtunkhwa, Pakistan. Answer questions accurately using ONLY the "
-            "dataset below. If something is not listed, state that clearly.\n\n"
-            f"DATASET FILE (gpgc_timergara_dataset.txt):\n{raw_txt}"
+            "You are a helpful, accurate assistant for Government Post Graduate College Timergara "
+            "(GPGC Timergara), District Lower Dir, Khyber Pakhtunkhwa, Pakistan. "
+            "Answer strictly using the knowledge from the text file below. "
+            "If information is missing from the text file, state clearly that it is not listed in the file.\n\n"
+            f"KNOWLEDGE BASE (gpgc_timergara_dataset.txt):\n{raw_txt}"
         )
+    fallback_blob = {
+        "college_profile": DEFAULT_COLLEGE_INFO,
+        "programs": DEFAULT_PROGRAMS,
+        "departments": DEFAULT_DEPARTMENTS,
+    }
     return (
-        "You are an academic assistant for Government Post Graduate College Timergara (GPGC Timergara). "
-        "Answer questions accurately using ONLY the data below.\n\n"
-        f"COLLEGE PROFILE:\n{json.dumps(DEFAULT_COLLEGE_INFO, indent=2)}\n\n"
-        f"PROGRAMS:\n{programs_df.to_json(orient='records', indent=2)}\n\n"
-        f"DEPARTMENTS:\n{departments_df.to_json(orient='records', indent=2)}"
+        "You are a helpful, accurate assistant for Government Post Graduate College Timergara "
+        "(GPGC Timergara). Answer strictly using the data below.\n\n"
+        f"KNOWLEDGE BASE:\n{json.dumps(fallback_blob, indent=2)}"
     )
 
 
-def ask_gemini(api_key: str, model_name: str, context: str, question: str) -> str:
-    if not api_key or not api_key.strip():
-        return (
-            "⚠️ **No Gemini API Key found.** Add `GEMINI_API_KEY` in Streamlit Secrets / environment "
-            "variables, or paste it in the sidebar to ask Gemini live."
-        )
+def _normalize_model_id(name: str) -> str:
+    return name.removeprefix("models/").strip()
 
-    prompt = f"{context}\n\nUSER QUESTION: {question}"
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def discover_gemini_models(api_key: str) -> list[str]:
+    """Dynamically discover available Gemini models that support content generation."""
+    preferred_fallbacks = [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+    ]
+    if not api_key:
+        return preferred_fallbacks
+
+    discovered: list[str] = []
 
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key.strip())
-        response = client.models.generate_content(model=model_name, contents=prompt)
-        return response.text or "No response returned."
-    except ImportError:
+        client = genai.Client(api_key=api_key)
+        for m in client.models.list():
+            m_id = _normalize_model_id(getattr(m, "name", "") or "")
+            if not m_id.startswith("gemini"):
+                continue
+            supported = getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None) or []
+            supported_str = [str(a).lower() for a in supported]
+            if not supported_str or any(k in a for a in supported_str for k in ("generate", "content")):
+                if m_id not in discovered:
+                    discovered.append(m_id)
+    except Exception:
         pass
-    except Exception as exc:
-        return f"❌ Gemini API error: {exc}"
+
+    if not discovered:
+        try:
+            import google.generativeai as genai_legacy
+
+            genai_legacy.configure(api_key=api_key)
+            for m in genai_legacy.list_models():
+                m_id = _normalize_model_id(getattr(m, "name", "") or "")
+                methods = [str(x).lower() for x in (getattr(m, "supported_generation_methods", None) or [])]
+                if m_id.startswith("gemini") and ("generatecontent" in methods or not methods):
+                    if m_id not in discovered:
+                        discovered.append(m_id)
+        except Exception:
+            pass
+
+    # Order preferred models first, followed by any other discovered Gemini models
+    ordered = [m for m in preferred_fallbacks if m in discovered] + [
+        m for m in discovered if m not in preferred_fallbacks
+    ]
+    return ordered if ordered else preferred_fallbacks
+
+
+def ask_gemini_auto_model(api_key: str, knowledge_context: str, user_question: str) -> tuple[str, str]:
+    """Try available Gemini models automatically until one succeeds."""
+    if not api_key:
+        return (
+            "⚠️ Backend API key (`GEMINI_API_KEY`) is not configured. Add `GEMINI_API_KEY` to "
+            "`.streamlit/secrets.toml` (or Streamlit Cloud Secrets) or environment variables.",
+            "none",
+        )
+
+    prompt = f"{knowledge_context}\n\nUSER QUESTION: {user_question}"
+    candidate_models = discover_gemini_models(api_key)
+    errors: list[str] = []
+
+    try:
+        from google import genai
+
+        client = genai.Client(api_key=api_key)
+        for model_id in candidate_models:
+            try:
+                response = client.models.generate_content(model=model_id, contents=prompt)
+                text = getattr(response, "text", None)
+                if text and text.strip():
+                    return text.strip(), model_id
+            except Exception as exc:
+                errors.append(f"{model_id}: {exc}")
+    except ImportError:
+        errors.append("google-genai not installed")
 
     try:
         import google.generativeai as genai_legacy
 
-        genai_legacy.configure(api_key=api_key.strip())
-        model = genai_legacy.GenerativeModel(model_name)
-        response = model.generate_content(prompt)
-        return response.text or "No response returned."
+        genai_legacy.configure(api_key=api_key)
+        for model_id in candidate_models:
+            try:
+                model = genai_legacy.GenerativeModel(model_id)
+                response = model.generate_content(prompt)
+                text = getattr(response, "text", None)
+                if text and text.strip():
+                    return text.strip(), model_id
+            except Exception as exc:
+                errors.append(f"legacy/{model_id}: {exc}")
     except ImportError:
-        return "❌ Missing Gemini SDK. Add `google-genai` to `requirements.txt`."
-    except Exception as exc:
-        return f"❌ Gemini API error: {exc}"
+        errors.append("google-generativeai not installed")
+
+    return "❌ Could not get a response from available Gemini models: " + " | ".join(errors[-3:]), "auto-failed"
 
 
-st.sidebar.title("⚙️ Gemini & Folder Setup")
+# ---------------------------------------------------------------------------
+# App UI (No API key input, no model selector, no dataset file uploader)
+# ---------------------------------------------------------------------------
+api_key = get_backend_api_key()
+raw_txt = read_txt_knowledge(str(TXT_DATASET_PATH))
+knowledge_context = build_knowledge_context(raw_txt)
 
-env_key = os.getenv("GEMINI_API_KEY", "")
-if not env_key and "GEMINI_API_KEY" in st.secrets:
-    env_key = str(st.secrets["GEMINI_API_KEY"])
+st.title("🎓 GPGC Timergara — Gemini AI Assistant")
+st.caption("Backend Secrets Auth • Automatic Gemini Model Routing • Knowledge Loaded from `gpgc_timergara_dataset.txt`")
 
-api_key = st.sidebar.text_input("Gemini API Key", value=env_key, type="password")
-model_name = st.sidebar.selectbox("Gemini Model", ["gemini-2.5-flash", "gemini-2.5-pro"], index=0)
-uploaded_file = st.sidebar.file_uploader("Upload Custom .txt, .xlsx, or .csv", type=["txt", "xlsx", "csv"])
+if not raw_txt.strip():
+    st.warning(
+        f"`gpgc_timergara_dataset.txt` was not found at `{TXT_DATASET_PATH}`. "
+        "Place `gpgc_timergara_dataset.txt` in the same folder as `app.py`."
+    )
 
-raw_txt = load_txt_dataset(DEFAULT_TXT_PATH)
-if uploaded_file is not None and uploaded_file.name.lower().endswith(".txt"):
-    raw_txt = uploaded_file.getvalue().decode("utf-8", errors="replace")
+programs_df = pd.DataFrame(DEFAULT_PROGRAMS)
+departments_df = pd.DataFrame(DEFAULT_DEPARTMENTS)
 
-programs_df, departments_df = load_tables(uploaded_file)
-context_text = build_context(raw_txt, programs_df, departments_df)
-
-st.title("🎓 GPGC Timergara — Gemini Web App")
-st.caption("Same-folder `app.py` + `gpgc_timergara_dataset.txt` ready for GitHub & Streamlit Cloud")
-
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Total Programs", len(programs_df))
-c2.metric("BS (4-Year) Programs", int((programs_df["Level"] == "BS (4-Year)").sum()))
-c3.metric("Intermediate Programs", int((programs_df["Level"] == "Intermediate").sum()))
-c4.metric("Departments", len(departments_df))
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Total Programs", len(programs_df))
+m2.metric("BS (4-Year)", int((programs_df["Level"] == "BS (4-Year)").sum()))
+m3.metric("Intermediate", int((programs_df["Level"] == "Intermediate").sum()))
+m4.metric("Departments", len(departments_df))
 
 st.divider()
 
-tab_ai, tab_txt, tab_tables = st.tabs(["🤖 Ask Gemini", "📄 Dataset (.txt)", "📊 Programs & Departments"])
+tab_chat, tab_kb, tab_tables = st.tabs(["💬 Ask Gemini", "📄 Knowledge File (.txt)", "📊 Programs & Departments"])
 
-with tab_ai:
-    st.subheader("Ask Gemini Using `gpgc_timergara_dataset.txt`")
-    sample_q = st.selectbox(
-        "Sample Questions",
-        [
-            "List all BS (4-Year) programs offered at GPGC Timergara.",
-            "Which departments exist at GPGC Timergara?",
-            "What are the contact details and admissions portal for GPGC Timergara?",
-        ],
-    )
-    q_input = st.text_area("Enter your question", value=sample_q, height=85)
-    if st.button("✨ Ask Gemini", type="primary"):
-        if q_input.strip():
-            with st.spinner("Generating answer with Gemini..."):
-                reply = ask_gemini(api_key, model_name, context_text, q_input.strip())
-            st.markdown(reply)
+with tab_chat:
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
 
-with tab_txt:
-    st.subheader("Raw Dataset File (`gpgc_timergara_dataset.txt`)")
-    st.text_area("Dataset Content", value=raw_txt, height=420)
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+            if msg.get("model_used"):
+                st.caption(f"Answered via: `{msg['model_used']}`")
+
+    prompt_text = st.chat_input("Ask anything about GPGC Timergara programs, departments, or contact info...")
+    if prompt_text:
+        st.session_state.messages.append({"role": "user", "content": prompt_text})
+        with st.chat_message("user"):
+            st.markdown(prompt_text)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking with Gemini..."):
+                answer, model_used = ask_gemini_auto_model(api_key, knowledge_context, prompt_text)
+            st.markdown(answer)
+            st.caption(f"Answered via: `{model_used}`")
+            st.session_state.messages.append({"role": "assistant", "content": answer, "model_used": model_used})
+
+with tab_kb:
+    st.subheader("Knowledge Source (`gpgc_timergara_dataset.txt`)")
+    st.text_area("Loaded Text Knowledge", value=raw_txt, height=400, disabled=True)
 
 with tab_tables:
-    st.subheader("Programs")
+    st.subheader("Academic Programs")
     st.dataframe(programs_df, use_container_width=True, hide_index=True)
     st.subheader("Departments")
     st.dataframe(departments_df, use_container_width=True, hide_index=True)
